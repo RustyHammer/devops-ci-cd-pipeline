@@ -2,8 +2,8 @@
 
 import com.example.Docker
 
-// Wrapper pour le login Docker Hub
-// Usage dans Jenkinsfile : dockerLogin()
+// Wrapper for Docker Hub login
+// Usage in Jenkinsfile: dockerLogin()
 def call() {
     return new Docker(this).dockerLogin()
 }

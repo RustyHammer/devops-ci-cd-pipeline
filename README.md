@@ -1,13 +1,13 @@
-# Pipeline CI/CD avec Jenkins
+# CI/CD Pipeline with Jenkins
 
-Pipeline CI/CD complete pour une application Java Spring Boot : build, containerisation, push vers Docker Hub et deploiement automatise sur AWS EC2.
+Full CI/CD pipeline for a Java Spring Boot application: build, containerization, push to Docker Hub and automated deployment on AWS EC2.
 
-> Projet realise dans le cadre du [DevOps Bootcamp TechWorld with Nana](https://www.techworld-with-nana.com/) (2025).
-> L'implementation, la documentation et les ameliorations sont mon travail personnel.
+> Project built as a hands-on exercise during the [DevOps Bootcamp by TechWorld with Nana](https://www.techworld-with-nana.com/) (2025).
+> Implementation, documentation and improvements are my own work.
 
 ---
 
-## Architecture du pipeline
+## Pipeline Architecture
 
 ```mermaid
 graph LR
@@ -24,16 +24,16 @@ graph LR
     style G fill:#FF9900,color:#fff
 ```
 
-### Etapes du pipeline
+### Pipeline Stages
 
-| Stage | Action | Outils |
-|-------|--------|--------|
-| **Increment Version** | Incrémente automatiquement la version patch dans le `pom.xml` | Maven `build-helper` + `versions` plugins |
-| **Build JAR** | Compile l'application et crée le JAR exécutable | Maven (`mvn package`) |
-| **Build Image** | Construit l'image Docker avec le JAR | Docker (multi-stage build) |
-| **Push Image** | Pousse l'image vers Docker Hub avec un tag versionné | Docker Hub |
-| **Deploy EC2** | Copie le `docker-compose.yaml` et déploie via SSH | SSH Agent, `scp`, `docker-compose` |
-| **Commit Version** | Commite le bump de version dans le repo | Git |
+| Stage | Action | Tools |
+|-------|--------|-------|
+| **Increment Version** | Automatically increments the patch version in `pom.xml` | Maven `build-helper` + `versions` plugins |
+| **Build JAR** | Compiles the application and creates the executable JAR | Maven (`mvn package`) |
+| **Build Image** | Builds the Docker image with the JAR | Docker (multi-stage build) |
+| **Push Image** | Pushes the image to Docker Hub with a versioned tag | Docker Hub |
+| **Deploy EC2** | Copies `docker-compose.yaml` and deploys via SSH | SSH Agent, `scp`, `docker-compose` |
+| **Commit Version** | Commits the version bump back to the repo | Git |
 
 ## Infrastructure
 
@@ -58,42 +58,42 @@ graph TB
     EC2 -->|docker pull| DH
 ```
 
-## Fichiers du projet
+## Project Files
 
 ```
 .
-├── Jenkinsfile              # Pipeline declarative Jenkins (5 stages)
-├── Dockerfile               # Multi-stage build optimise
-├── docker-compose.yaml      # Stack de production (app + postgres)
-├── deploy.sh                # Script de deploiement sur EC2
+├── Jenkinsfile              # Declarative Jenkins pipeline (5 stages)
+├── Dockerfile               # Optimized multi-stage build
+├── docker-compose.yaml      # Production stack (app + postgres)
+├── deploy.sh                # EC2 deployment script
 ├── jenkins-shared-library/
 │   ├── vars/
-│   │   ├── buildJar.groovy      # Wrapper pour mvn package
-│   │   ├── buildImage.groovy    # Wrapper pour docker build
-│   │   ├── dockerLogin.groovy   # Login Docker Hub via credentials
-│   │   └── dockerPush.groovy    # Push image vers registry
+│   │   ├── buildJar.groovy      # Wrapper for mvn package
+│   │   ├── buildImage.groovy    # Wrapper for docker build
+│   │   ├── dockerLogin.groovy   # Docker Hub login via credentials
+│   │   └── dockerPush.groovy    # Push image to registry
 │   └── src/com/example/
-│       └── Docker.groovy        # Classe reutilisable pour les operations Docker
+│       └── Docker.groovy        # Reusable class for Docker operations
 └── README.md
 ```
 
 ## Jenkinsfile
 
-Le pipeline utilise une **Jenkins Shared Library** pour reutiliser les fonctions Docker dans tous les projets. Ca evite de dupliquer la logique de build/push dans chaque Jenkinsfile.
+The pipeline uses a **Jenkins Shared Library** to reuse Docker functions across all projects. This avoids duplicating build/push logic in every Jenkinsfile.
 
-Les credentials (Docker Hub, SSH, Git) sont geres via le **Jenkins Credentials Store** - jamais en dur dans le code.
+Credentials (Docker Hub, SSH, Git) are managed through the **Jenkins Credentials Store** — never hardcoded.
 
 ## Dockerfile
 
 ```dockerfile
-# Stage 1 : Build
+# Stage 1: Build
 FROM maven:3.9-amazoncorretto-17 AS build
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 RUN mvn package -DskipTests
 
-# Stage 2 : Runtime
+# Stage 2: Runtime
 FROM amazoncorretto:17-alpine
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
@@ -103,39 +103,41 @@ EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
 ```
 
-### Decisions techniques (Dockerfile)
+### Technical Decisions (Dockerfile)
 
-- **Multi-stage build** : Le stage `build` contient Maven et le JDK complet (~400MB). Le stage `runtime` n'a que le JRE Alpine (~120MB). L'image finale est 3x plus legere.
-- **User non-root** : `appuser` au lieu de `root` pour limiter les degats en cas de compromission du container.
-- **`-DskipTests`** : Les tests sont deja executes dans le stage Jenkins. Pas besoin de les relancer dans le build Docker.
+- **Multi-stage build**: The `build` stage contains Maven and the full JDK (~400MB). The `runtime` stage only has the Alpine JRE (~120MB). The final image is 3x lighter.
+- **Non-root user**: `appuser` instead of `root` to limit damage in case of container compromise.
+- **`-DskipTests`**: Tests are already run in the Jenkins stage. No need to re-run them during the Docker build.
 
-## Deploiement sur EC2
+## EC2 Deployment
 
-Le deploiement se fait via SSH avec le plugin Jenkins `sshagent` :
+Deployment is done via SSH using the Jenkins `sshagent` plugin:
 
-1. Jenkins copie `docker-compose.yaml` et `deploy.sh` sur l'instance EC2 via `scp`
-2. Jenkins execute `deploy.sh` via `ssh`
-3. Le script fait un `docker-compose up -d` qui pull la nouvelle image depuis Docker Hub
+1. Jenkins copies `docker-compose.yaml` and `deploy.sh` to the EC2 instance via `scp`
+2. Jenkins executes `deploy.sh` via `ssh`
+3. The script runs `docker-compose up -d` which pulls the new image from Docker Hub
 
-### Prerequis sur l'instance EC2
+### EC2 Instance Prerequisites
 
-- Docker et Docker Compose installes
-- Security Group : ports 22 (SSH), 8080 (app), 5432 (postgres - interne uniquement)
-- Cle SSH configuree dans Jenkins Credentials
+- Docker and Docker Compose installed
+- Security Group: ports 22 (SSH), 8080 (app), 5432 (postgres — internal only)
+- SSH key configured in Jenkins Credentials
 
-## Ce que j'ai appris
+## What I Learned
 
-- Structurer un pipeline Jenkins en stages logiques et reutilisables
-- Utiliser les Jenkins Shared Libraries pour factoriser le code entre pipelines
-- Gerer les credentials de maniere securisee (Jenkins Credentials Store)
-- Automatiser le versioning avec les plugins Maven
-- Deployer via SSH depuis Jenkins vers AWS EC2
-- L'importance du multi-stage build pour optimiser la taille des images Docker
+- Structuring a Jenkins pipeline into logical, reusable stages
+- Using Jenkins Shared Libraries to factorize code across pipelines
+- Managing credentials securely (Jenkins Credentials Store)
+- Automating versioning with Maven plugins
+- Deploying via SSH from Jenkins to AWS EC2
+- The importance of multi-stage builds for optimizing Docker image size
 
-## Ce que je changerais en production
+## What I Would Change in Production
 
-- Remplacer le deploiement SSH par **Kubernetes** ou **ECS** pour la scalabilite
-- Ajouter des stages de **tests d'integration** et **security scanning** (Trivy)
-- Utiliser **AWS ECR** au lieu de Docker Hub pour garder les images dans le meme cloud
-- Mettre en place un **blue-green deployment** pour zero downtime
-- Ajouter des **notifications Slack** pour le statut du pipeline
+- Replace SSH deployment with **Kubernetes** or **ECS** for scalability
+- Add **integration tests** and **security scanning** stages (Trivy)
+- Use **AWS ECR** instead of Docker Hub to keep images in the same cloud
+- Implement **blue-green deployment** for zero downtime
+- Add **Slack notifications** for pipeline status
+
+---

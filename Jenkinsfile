@@ -1,7 +1,7 @@
 #!/usr/bin/env groovy
 
-// Charge la shared library depuis le repo Git
-// En production, utiliser un tag ou une branche specifique au lieu de 'master'
+// Load the shared library from the Git repo
+// In production, use a specific tag or branch instead of 'master'
 library identifier: 'jenkins-shared-library@master', retriever: modernSCM(
     [$class: 'GitSCMSource',
      remote: "${SHARED_LIB_REPO}",
@@ -17,14 +17,14 @@ pipeline {
     }
 
     environment {
-        // Nom de l'image Docker (sans tag, le tag est genere dynamiquement)
+        // Docker image name (without tag, the tag is generated dynamically)
         DOCKER_IMAGE = 'rustyhammer/java-app'
     }
 
     stages {
-        // Stage 1 : Incrementer automatiquement la version patch
-        // Ex: 1.0.2 -> 1.0.3
-        // Utilise les plugins Maven build-helper et versions
+        // Stage 1: Automatically increment the patch version
+        // E.g.: 1.0.2 -> 1.0.3
+        // Uses Maven build-helper and versions plugins
         stage('Increment Version') {
             steps {
                 script {
@@ -33,27 +33,27 @@ pipeline {
                         -DnewVersion=\\\${parsedVersion.majorVersion}.\\\${parsedVersion.minorVersion}.\\\${parsedVersion.nextIncrementalVersion} \
                         versions:commit'
 
-                    // Lire la nouvelle version depuis le pom.xml
+                    // Read the new version from pom.xml
                     def matcher = readFile('pom.xml') =~ '<version>(.+)</version>'
                     def version = matcher[0][1]
-                    // Tag de l'image = version + numero de build Jenkins (unique)
+                    // Image tag = version + Jenkins build number (unique)
                     env.IMAGE_NAME = "${DOCKER_IMAGE}:${version}-${BUILD_NUMBER}"
                 }
             }
         }
 
-        // Stage 2 : Compiler l'application et creer le JAR
+        // Stage 2: Compile the application and create the JAR
         stage('Build JAR') {
             steps {
                 script {
                     echo 'Building the application JAR...'
-                    // Utilise la fonction de la shared library
+                    // Uses the shared library function
                     buildJar()
                 }
             }
         }
 
-        // Stage 3 : Construire l'image Docker et la pousser vers le registry
+        // Stage 3: Build the Docker image and push it to the registry
         stage('Build & Push Docker Image') {
             steps {
                 script {
@@ -65,8 +65,8 @@ pipeline {
             }
         }
 
-        // Stage 4 : Deployer sur l'instance EC2 via SSH
-        // scp copie les fichiers, ssh execute le script de deploiement
+        // Stage 4: Deploy to EC2 instance via SSH
+        // scp copies the files, ssh executes the deployment script
         stage('Deploy to EC2') {
             steps {
                 script {
@@ -84,8 +84,8 @@ pipeline {
             }
         }
 
-        // Stage 5 : Commiter le bump de version dans le repo
-        // Pour que le prochain build parte de la bonne version
+        // Stage 5: Commit the version bump to the repo
+        // So that the next build starts from the correct version
         stage('Commit Version Update') {
             steps {
                 script {

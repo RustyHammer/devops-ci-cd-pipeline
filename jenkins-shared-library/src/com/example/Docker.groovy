@@ -1,8 +1,8 @@
 #!/usr/bin/env groovy
 package com.example
 
-// Classe reutilisable pour les operations Docker dans les pipelines Jenkins
-// Encapsule build, login et push pour eviter la duplication entre pipelines
+// Reusable class for Docker operations in Jenkins pipelines
+// Encapsulates build, login and push to avoid duplication across pipelines
 class Docker implements Serializable {
 
     def script
@@ -17,8 +17,8 @@ class Docker implements Serializable {
     }
 
     def dockerLogin() {
-        // Les credentials sont stockes dans Jenkins Credentials Store
-        // Jamais en dur dans le code
+        // Credentials are stored in the Jenkins Credentials Store
+        // Never hardcoded in the code
         script.withCredentials([script.usernamePassword(
             credentialsId: 'docker-hub-repo',
             passwordVariable: 'PASS',

@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# Script de deploiement execute sur l'instance EC2
+# Deployment script executed on the EC2 instance
 # Usage: ./deploy.sh <image_name>
-# Exemple: ./deploy.sh rustyhammer/java-app:1.0.3-42
+# Example: ./deploy.sh rustyhammer/java-app:1.0.3-42
 
 set -euo pipefail
 
 IMAGE=$1
 
 if [ -z "$IMAGE" ]; then
-    echo "Erreur: nom de l'image manquant"
+    echo "Error: image name missing"
     echo "Usage: $0 <image_name>"
     exit 1
 fi
 
-echo "Deploiement de l'image: $IMAGE"
+echo "Deploying image: $IMAGE"
 
-# Exporter l'image pour docker-compose
+# Export the image for docker-compose
 export IMAGE
 
-# Arreter les anciens containers et demarrer les nouveaux
+# Stop old containers and start new ones
 docker-compose -f docker-compose.yaml down
 docker-compose -f docker-compose.yaml up --detach
 
-echo "Deploiement reussi!"
+echo "Deployment successful!"
 docker-compose ps
